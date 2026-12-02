@@ -37,12 +37,12 @@ the prettiest in-sample curve.
 ## Recent activity
 
 <!-- ACTIVITY:START -->
-- **chore(model): weekly LTCMA rebuild 2026-11-29 (01-04 + risk/MC)** &mdash; 16 hours ago
-- **market intel: fed path odds + event outlook 2026-11-27 (task market-intel-daily)** &mdash; 2 days ago
-- **chore: daily website refresh 2026-11-27 (Windows-native Task Scheduler)** &mdash; 2 days ago
-- **portfolio: trade markers show the executed price, not the order's limit** &mdash; 3 days ago
-- **fix(refresh): exact CSS-regression guard (case-sensitive, not inside base64 runs)** &mdash; 5 days ago
-- **chore(data): data/fx_monthly.csv moves to the private data folder (wave r3s, -UnpublishFxMonthly)** &mdash; 6 days ago
+- **market intel: fed path odds + event outlook 2026-12-01 (task market-intel-daily)** &mdash; 5 hours ago
+- **chore: daily website refresh 2026-12-01 (Windows-native Task Scheduler)** &mdash; 5 hours ago
+- **chore(model): weekly LTCMA rebuild 2026-11-29 (01-04 + risk/MC)** &mdash; 2 days ago
+- **portfolio: trade markers show the executed price, not the order's limit** &mdash; 4 days ago
+- **fix(refresh): exact CSS-regression guard (case-sensitive, not inside base64 runs)** &mdash; 6 days ago
+- **chore(data): data/fx_monthly.csv moves to the private data folder (wave r3s, -UnpublishFxMonthly)** &mdash; 1 week ago
 
 _Auto-updated daily from [DuiArte/ltcma](https://github.com/DuiArte/ltcma)._
 <!-- ACTIVITY:END -->
