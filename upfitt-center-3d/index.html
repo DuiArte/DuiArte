@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upfitt Center Lázaro Cárdenas 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: preciso, técnico, de arquitecto: el modelo manda, la interfaz se retira.
+   IDEA: maqueta de arquitectura sobre la mesa del plano, con el sello del plano en la esquina.
+   PICTURE: la nave 3D a pantalla completa, construida a escala 1:1 desde el VSDX.
+   COLOUR and TYPE: blanco, negro, concreto #d8d8d4, amarillo seguridad #ffe600 en el botón activo; Hanken Grotesk.
+   LAYOUT: lienzo completo; sello arriba a la izquierda; barra de vistas abajo; ficha de objeto abajo a la derecha. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f2f2ee);--card:light-dark(rgba(255,255,255,.94),rgba(26,26,25,.92));--line:light-dark(#d8d8d4,#3a3a37);--acc:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.card{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
+#stamp{top:12px;left:12px;padding:12px 14px;max-width:min(360px,calc(100vw - 24px))}
+#stamp h1{margin:0;font-size:20px;line-height:1.1;font-weight:700;text-wrap:balance}
+#stamp p{margin:4px 0 0;font-size:13px;opacity:.75}
+#stamp dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:8px 0 0;font-size:13px}
+#stamp dt{opacity:.6}#stamp dd{margin:0;font-variant-numeric:tabular-nums}
+#bar{left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;padding:8px;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
+#bar button,#bar label{font:500 14px "Hanken Grotesk",system-ui,sans-serif;min-height:40px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#bar button[aria-pressed=true]{background:var(--acc);color:#111;border-color:#111}
+#bar button:focus-visible,#bar input:focus-visible{outline:2px solid #111;outline-offset:2px}
+#bar .sep{width:1px;background:var(--line);margin:4px 2px}
+#bar input[type=range]{width:90px;accent-color:#111}
+#info{right:12px;bottom:84px;padding:10px 14px;max-width:280px;display:none}
+#info b{display:block;font-size:15px}#info span{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+#hint{right:12px;top:12px;padding:8px 12px;font-size:13px;max-width:250px}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:16px;background:var(--bg)}
+#shot{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;place-items:center;padding:20px;z-index:5}
+#shot div{background:#fff;color:#111;padding:12px;border-radius:10px;max-width:min(1100px,96vw);text-align:center}
+#shot img{max-width:100%;max-height:70vh;display:block;margin-bottom:8px}
+#shot button{font:500 14px "Hanken Grotesk",sans-serif;min-height:40px;padding:0 14px;border-radius:7px;border:1px solid #111;background:#ffe600;cursor:pointer;margin:4px}
+@media(max-width:700px){#stamp dl,#hint{display:none}#stamp h1{font-size:17px}#info{bottom:auto;top:96px;right:12px}}
+</style>
+</head>
+<body>
+<div id="load">Cargando modelo 3D…</div>
+<canvas id="c"></canvas>
+<div id="stamp" class="card">
+  <h1>Upfitt Center Lázaro Cárdenas</h1>
+  <p>Spray-on bed liner y accesorios generales · modelo 3D a escala real tomado del plano VSDX (versión D)</p>
+  <dl><dt>Nave</dt><dd>100.06 × 25.05 m (cotas del plano)</dd><dt>Altura muros</dt><dd id="hv">3.5 m (corte para ver el interior)</dd><dt>Elaboró plano</dt><dd>Lic. Guillermo J. Duarte D.</dd></dl>
+</div>
+<div id="hint" class="card">Arrastra para girar · rueda o pellizco para zoom · clic derecho o dos dedos para mover · toca un objeto para ver su medida</div>
+<div id="info" class="card"><b id="it"></b><span id="id"></span></div>
+<div id="bar" class="card">
+  <button data-v="iso" aria-pressed="true">Isométrica</button>
+  <button data-v="top" aria-pressed="false">Planta</button>
+  <button data-v="south" aria-pressed="false">Bahías</button>
+  <button data-v="floor" aria-pressed="false">A pie de piso</button>
+  <button data-v="dock" aria-pressed="false">Andén</button>
+  <span class="sep"></span>
+  <button id="tLab" aria-pressed="true">Etiquetas</button>
+  <button id="tDim" aria-pressed="false">Cotas</button>
+  <button id="tPpl" aria-pressed="true">Personal</button>
+  <button id="tMeas" aria-pressed="false">Medir</button>
+  <label>Muros <input id="wh" type="range" min="0.5" max="12" step="0.5" value="3.5"></label>
+  <button id="shotBtn">Captura</button>
+</div>
+<div id="shot"><div><img id="shotImg" alt="Captura del modelo"><button id="shotDl" hidden>Descargar PNG</button><button id="shotX">Cerrar</button><p style="margin:6px 0 0;font-size:13px">También puedes: clic derecho (o mantener presionado) sobre la imagen → Guardar imagen.</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const PLAN={"zones":[{"p":[4.831,-12.906],"w":162.947,"h":57.935,"a":0,"c":"#7f7f7f","id":"51570"},{"p":[0.061,0.294],"w":100.025,"h":25.6,"a":0,"c":"#eaeff5","id":"43167"},{"p":[-42.229,10.576],"w":15.555,"h":4.236,"a":0,"c":"#bfbfbf","id":"51577"},{"p":[1.47,-9.081],"w":9.17,"h":6.05,"a":3.142,"c":"#ffff00","id":"48181"},{"p":[0.883,-5.003],"w":7.669,"h":1.995,"a":3.142,"c":"#ffff00","id":"48189"},{"p":[39.248,9.044],"w":21.4,"h":7.1,"a":0,"c":"#bfbfbf","id":"61604"},{"p":[21.55,8.994],"w":7.0,"h":13.804,"a":-1.571,"c":"#eeeaf2","id":"37043"},{"p":[21.548,8.994],"w":14.0,"h":7.2,"a":0,"c":"#8db1e2","id":"37457"},{"p":[-45.872,-10.588],"w":8.459,"h":4.036,"a":0,"c":"#bfbfbf","id":"38978"},{"p":[-71.475,-14.481],"w":9.046,"h":3.5,"a":0,"c":"#ebf1df","id":"40902"}],"slabs":[{"p":[-38.952,7.937],"w":22.0,"h":0.686,"a":0},{"p":[-49.452,-0.406],"w":16.0,"h":0.686,"a":-1.571},{"p":[-45.302,-8.063],"w":7.7,"h":0.686,"a":0},{"p":[-41.108,-10.016],"w":4.78,"h":0.686,"a":-1.571},{"p":[3.398,-12.406],"w":89.7,"h":0.686,"a":0},{"p":[49.548,-0.306],"w":11.6,"h":0.686,"a":-1.571},{"p":[48.392,-9.106],"w":7.6,"h":0.686,"a":-1.571},{"p":[48.648,-5.649],"w":1.2,"h":0.686,"a":0},{"p":[10.848,5.037],"w":78.2,"h":0.686,"a":0},{"p":[-28.108,6.494],"w":3.6,"h":0.686,"a":-1.571}],"stalls":[{"p":[-36.408,-9.979],"w":4.5,"h":5.0,"a":-1.571},{"p":[-36.452,-5.406],"w":4.5,"h":5.0,"a":-1.571},{"p":[9.25,11.774],"w":4.5,"h":5.0,"a":0},{"p":[-27.72,11.857],"w":4.5,"h":5.0,"a":0.002},{"p":[44.315,-1.986],"w":3.0,"h":5.0,"a":1.047},{"p":[-61.452,8.594],"w":3.0,"h":5.0,"a":-1.571},{"p":[-55.952,8.594],"w":3.0,"h":5.0,"a":-1.571},{"p":[-36.452,-1.083],"w":4.5,"h":5.0,"a":-1.571},{"p":[-61.452,4.701],"w":3.0,"h":5.0,"a":-1.571},{"p":[-55.952,4.701],"w":3.0,"h":5.0,"a":-1.571},{"p":[-61.452,-8.406],"w":3.0,"h":5.0,"a":-1.571},{"p":[-55.952,-8.406],"w":3.0,"h":5.0,"a":-1.571},{"p":[-61.452,-12.299],"w":3.0,"h":5.0,"a":-1.571},{"p":[-55.952,-12.299],"w":3.0,"h":5.0,"a":-1.571},{"p":[43.004,4.344],"w":3.0,"h":5.0,"a":1.571},{"p":[4.722,11.794],"w":4.5,"h":5.0,"a":0.002},{"p":[0.198,11.834],"w":4.5,"h":5.0,"a":0.002},{"p":[-4.369,11.838],"w":4.5,"h":5.0,"a":-0.003},{"p":[-23.22,11.857],"w":4.5,"h":5.0,"a":0.002},{"p":[-18.72,11.857],"w":4.5,"h":5.0,"a":0.002},{"p":[-14.22,11.857],"w":4.5,"h":5.0,"a":0.002},{"p":[-9.674,11.854],"w":4.5,"h":5.0,"a":0.002}],"extwalls":[{"p":[-0.045,-12.76],"w":99.931,"h":0.2,"a":0.003,"id":"36605"},{"p":[-49.953,0.148],"w":25.524,"h":0.2,"a":1.575,"id":"36620"},{"p":[49.95,-0.143],"w":25.524,"h":0.2,"a":-1.568,"id":"59489"},{"p":[0.041,12.764],"w":99.877,"h":0.2,"a":0.003,"id":"59514"}],"intwalls":[{"p":[-42.138,8.436],"w":15.557,"h":0.1,"a":0,"id":"60144"},{"p":[-34.354,10.65],"w":4.428,"h":0.1,"a":-1.568,"id":"60151"},{"p":[-36.995,10.654],"w":4.436,"h":0.1,"a":1.574,"id":"60957"},{"p":[39.256,5.516],"w":21.415,"h":0.1,"a":-0.002,"id":"60404"},{"p":[28.559,9.088],"w":7.187,"h":0.1,"a":1.574,"id":"60411"},{"p":[-71.592,-14.481],"w":3.5,"h":0.1,"a":1.571,"id":"43338"},{"p":[-71.5,-16.23],"w":9.03,"h":0.15,"a":0,"id":"rr"},{"p":[-71.5,-12.73],"w":9.03,"h":0.15,"a":0,"id":"rr"},{"p":[-76.015,-14.48],"w":3.5,"h":0.15,"a":1.571,"id":"rr"},{"p":[-66.985,-14.48],"w":3.5,"h":0.15,"a":1.571,"id":"rr"},{"p":[-45.776,-8.406],"w":8.43,"h":0.2,"a":0,"id":"38983"},{"p":[-41.567,-10.522],"w":4.233,"h":0.2,"a":-1.568,"id":"38990"}],"openings":[{"p":[50.06,4.082],"w":1.175,"h":0.2,"a":-1.568,"k":"Door"},{"p":[-37.04,12.244],"w":0.9,"h":0.1,"a":1.574,"k":"Door"},{"p":[-47.244,-8.506],"w":1.8,"h":0.2,"a":0,"k":"Opening"},{"p":[37.513,5.463],"w":3.45,"h":0.1,"a":-0.002,"k":"Opening"},{"p":[-3.045,-8.906],"w":3.65,"h":0.2,"a":1.571,"k":"Double"},{"p":[-50.064,-2.198],"w":3.985,"h":0.2,"a":1.575,"k":"Overhead door"},{"p":[-37.612,8.386],"w":0.9,"h":0.1,"a":0,"k":"Door"},{"p":[-50.042,2.795],"w":0.9,"h":0.2,"a":1.575,"k":"Door"},{"p":[6.055,-9.081],"w":3.65,"h":0.2,"a":-1.571,"k":"Double"},{"p":[50.049,-0.406],"w":4.0,"h":0.2,"a":-1.568,"k":"Overhead door"},{"p":[-70.803,-12.656],"w":0.9,"h":0.15,"a":3.142,"k":"Door"},{"p":[50.074,10.394],"w":3.6,"h":0.2,"a":-1.568,"k":"Opening"},{"p":[-72.362,-12.656],"w":0.9,"h":0.15,"a":3.142,"k":"Door"}],"pickups":[{"p":[9.048,-8.906],"w":5.0,"h":1.873,"a":3.142},{"p":[1.505,-8.842],"w":5.0,"h":1.873,"a":3.142},{"p":[34.706,-10.342],"w":5.0,"h":1.873,"a":3.142},{"p":[28.289,-10.295],"w":5.0,"h":1.873,"a":3.142},{"p":[22.048,-10.278],"w":5.0,"h":1.873,"a":3.142},{"p":[15.548,-10.278],"w":5.0,"h":1.873,"a":3.142},{"p":[-8.096,-8.893],"w":5.0,"h":1.873,"a":3.142},{"p":[-14.596,-8.956],"w":5.0,"h":1.873,"a":3.142},{"p":[-33.552,-7.915],"w":5.0,"h":1.873,"a":3.142},{"p":[-33.161,-3.24],"w":5.0,"h":1.873,"a":3.142},{"p":[-58.952,10.094],"w":5.0,"h":1.873,"a":3.142},{"p":[-20.952,-0.342],"w":5.0,"h":1.873,"a":3.142},{"p":[11.534,8.996],"w":5.0,"h":1.873,"a":-1.571},{"p":[-6.219,9.094],"w":5.0,"h":1.873,"a":-1.593},{"p":[-59.196,-1.842],"w":5.0,"h":1.873,"a":3.142},{"p":[42.678,-4.662],"w":5.0,"h":1.873,"a":2.618},{"p":[0.048,0.031],"w":5.0,"h":1.873,"a":3.142},{"p":[-52.952,10.158],"w":5.0,"h":1.873,"a":3.142},{"p":[-33.161,1.01],"w":5.0,"h":1.873,"a":3.142},{"p":[58.258,-0.648],"w":5.0,"h":1.873,"a":3.142},{"p":[25.148,8.994],"w":5.0,"h":1.873,"a":-1.571},{"p":[54.201,-4.037],"w":5.0,"h":1.873,"a":-3.142},{"p":[54.201,-6.91],"w":5.0,"h":1.873,"a":-3.142},{"p":[54.201,-9.474],"w":5.0,"h":1.873,"a":-3.142},{"p":[54.201,-12.037],"w":5.0,"h":1.873,"a":-3.142},{"p":[34.622,-6.548],"w":5.0,"h":1.873,"a":3.142},{"p":[28.205,-6.502],"w":5.0,"h":1.873,"a":3.142},{"p":[21.964,-6.484],"w":5.0,"h":1.873,"a":3.142},{"p":[15.464,-6.484],"w":5.0,"h":1.873,"a":3.142},{"p":[-45.952,-1.969],"w":5.0,"h":1.873,"a":3.142},{"p":[24.339,0.399],"w":5.0,"h":1.873,"a":3.142},{"p":[-33.242,5.087],"w":5.0,"h":1.873,"a":3.142},{"p":[-21.285,-8.921],"w":5.0,"h":1.873,"a":3.142},{"p":[-58.952,6.201],"w":5.0,"h":1.873,"a":3.142},{"p":[-52.952,6.265],"w":5.0,"h":1.873,"a":3.142},{"p":[-58.952,-6.906],"w":5.0,"h":1.873,"a":3.142},{"p":[-52.952,-6.842],"w":5.0,"h":1.873,"a":3.142},{"p":[-58.952,-10.799],"w":5.0,"h":1.873,"a":3.142},{"p":[-52.952,-10.735],"w":5.0,"h":1.873,"a":3.142},{"p":[40.248,2.844],"w":5.0,"h":1.873,"a":3.142},{"p":[6.867,9.011],"w":5.0,"h":1.873,"a":-1.576},{"p":[2.466,9.046],"w":5.0,"h":1.873,"a":-1.571},{"p":[-2.201,9.061],"w":5.0,"h":1.873,"a":-1.576},{"p":[-10.788,9.294],"w":5.0,"h":1.873,"a":-1.593},{"p":[-15.188,9.294],"w":5.0,"h":1.873,"a":-1.593},{"p":[-19.715,9.294],"w":5.0,"h":1.873,"a":-1.593},{"p":[-24.252,9.294],"w":5.0,"h":1.873,"a":-1.593}],"lifts":[{"p":[11.556,8.497],"w":6.3,"h":3.2,"a":-1.588},{"p":[18.074,9.23],"w":6.3,"h":3.2,"a":-1.571},{"p":[25.148,9.144],"w":6.3,"h":3.2,"a":-1.571},{"p":[6.883,8.511],"w":6.3,"h":3.2,"a":-1.576},{"p":[2.488,8.547],"w":6.3,"h":3.2,"a":-1.588},{"p":[-2.185,8.561],"w":6.3,"h":3.2,"a":-1.576}],"benches":[{"p":[-14.452,-11.157],"w":1.775,"h":0.529,"a":0},{"p":[21.413,11.107],"w":1.775,"h":0.529,"a":-1.571},{"p":[14.884,9.107],"w":1.775,"h":0.529,"a":-1.571},{"p":[27.884,9.107],"w":1.775,"h":0.529,"a":-1.571},{"p":[21.413,7.882],"w":1.775,"h":0.529,"a":-1.571},{"p":[-21.064,-11.393],"w":1.775,"h":0.529,"a":0},{"p":[9.048,12.25],"w":1.775,"h":0.529,"a":3.142},{"p":[0.236,12.299],"w":1.775,"h":0.529,"a":3.142},{"p":[4.661,12.299],"w":1.775,"h":0.529,"a":3.142},{"p":[-8.339,12.33],"w":1.775,"h":0.529,"a":3.142},{"p":[-17.452,12.33],"w":1.775,"h":0.529,"a":3.142},{"p":[-26.339,12.33],"w":1.775,"h":0.529,"a":3.142}],"bins":[{"p":[33.806,-6.403],"w":1.62,"h":0.91,"a":3.142},{"p":[-8.262,-10.893],"w":1.62,"h":0.91,"a":3.142}],"pallets":[{"p":[29.548,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[30.635,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[34.948,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[32.848,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[31.726,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[34.048,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[36.548,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[37.635,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[41.948,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[39.848,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[38.726,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[41.048,11.923],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[43.348,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[44.435,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[48.748,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[46.648,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[45.526,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[47.848,11.875],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[31.948,8.594],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[29.348,9.694],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[37.348,8.694],"w":1.0,"h":1.2,"a":-1.571,"wh":1},{"p":[30.648,8.594],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[30.548,9.694],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[31.848,9.694],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[29.348,8.594],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[49.362,-6.906],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[49.362,-7.992],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[49.362,-12.306],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[49.362,-10.206],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[49.362,-9.083],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[49.362,-11.406],"w":1.0,"h":1.2,"a":3.142,"wh":0},{"p":[29.148,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[30.235,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[34.548,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[32.448,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[31.326,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[33.648,5.994],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[39.848,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[40.935,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[45.248,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[43.148,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[42.026,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[44.348,6.094],"w":1.0,"h":1.2,"a":1.571,"wh":1},{"p":[-2.282,-4.906],"w":1.0,"h":1.2,"a":1.571,"wh":0},{"p":[-0.682,-4.906],"w":1.0,"h":1.2,"a":1.571,"wh":0},{"p":[1.518,-4.906],"w":1.0,"h":1.2,"a":1.571,"wh":0},{"p":[3.118,-4.906],"w":1.0,"h":1.2,"a":1.571,"wh":0}],"desks":[{"p":[45.361,-5.688],"w":1.45,"h":2.1,"a":1.047},{"p":[-46.402,9.294],"w":1.45,"h":2.1,"a":-1.571},{"p":[-44.202,9.294],"w":1.45,"h":2.1,"a":-1.571},{"p":[-42.002,9.294],"w":1.45,"h":2.1,"a":-1.571},{"p":[-39.802,9.294],"w":1.45,"h":2.1,"a":-1.571},{"p":[-39.902,11.969],"w":1.45,"h":2.1,"a":1.571},{"p":[-42.102,11.969],"w":1.45,"h":2.1,"a":1.571},{"p":[-44.302,11.969],"w":1.45,"h":2.1,"a":1.571},{"p":[-46.502,11.969],"w":1.45,"h":2.1,"a":1.571},{"p":[37.198,6.419],"w":1.45,"h":2.1,"a":-1.571},{"p":[-47.927,2.894],"w":1.45,"h":2.1,"a":0},{"p":[-46.902,-4.231],"w":1.45,"h":2.1,"a":1.571},{"p":[38.798,0.569],"w":1.45,"h":2.1,"a":1.571}],"lws":[{"p":[-48.965,11.707],"w":2.0,"h":2.0,"a":-1.568},{"p":[-48.758,9.389],"w":2.0,"h":2.0,"a":3.142}],"compressors":[{"p":[-48.261,-9.89],"w":1.135,"h":2.897,"a":1.571},{"p":[-48.261,-11.525],"w":1.135,"h":2.897,"a":1.571},{"p":[5.534,-5.025],"w":1.135,"h":1.177,"a":1.571}],"people":[{"p":[-6.229,-7.492],"w":0.537,"h":0.674,"a":3.142,"s":0},{"p":[-11.766,-8.829],"w":0.537,"h":0.674,"a":-1.571,"s":0},{"p":[-33.722,-9.415],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[-30.452,-2.92],"w":0.537,"h":0.674,"a":-1.571,"s":0},{"p":[-32.183,-0.246],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[12.948,8.032],"w":0.537,"h":0.674,"a":-0.803,"s":0},{"p":[37.817,10.931],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[26.648,9.331],"w":0.537,"h":0.674,"a":-1.833,"s":0},{"p":[7.006,-5.069],"w":0.537,"h":0.674,"a":-1.571,"s":0},{"p":[16.317,-11.569],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[35.575,-11.569],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[26.94,-11.569],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[7.506,-10.048],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[37.557,-10.373],"w":0.537,"h":0.674,"a":-2.094,"s":0},{"p":[-10.72,-9.464],"w":0.537,"h":0.674,"a":0.785,"s":0},{"p":[3.548,-10.069],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[3.78,-7.569],"w":0.537,"h":0.674,"a":3.142,"s":0},{"p":[44.917,-3.374],"w":0.537,"h":0.674,"a":-2.88,"s":0},{"p":[-37.683,8.431],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[-31.67,10.348],"w":0.563,"h":1.052,"a":0,"s":1},{"p":[-33.452,10.568],"w":0.563,"h":1.052,"a":0,"s":1},{"p":[-51.262,2.697],"w":0.537,"h":0.674,"a":1.833,"s":0},{"p":[-49.452,-6.906],"w":0.471,"h":0.411,"a":0,"s":0},{"p":[16.78,-7.832],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[35.806,-7.832],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[26.855,-7.775],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[37.472,-6.579],"w":0.537,"h":0.674,"a":-2.094,"s":0},{"p":[-46.92,-5.369],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[-32.265,3.831],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[-18.455,-8.794],"w":0.537,"h":0.674,"a":-1.571,"s":0},{"p":[42.831,2.84],"w":0.537,"h":0.674,"a":-2.356,"s":0},{"p":[8.885,10.863],"w":0.537,"h":0.674,"a":-1.571,"s":0},{"p":[8.269,8.029],"w":0.537,"h":0.674,"a":-0.791,"s":0},{"p":[3.881,8.082],"w":0.537,"h":0.674,"a":-0.803,"s":0},{"p":[-0.798,8.079],"w":0.537,"h":0.674,"a":-0.791,"s":0},{"p":[0.211,11.594],"w":0.537,"h":0.674,"a":0,"s":0},{"p":[-28.889,10.305],"w":0.563,"h":1.052,"a":0,"s":1},{"p":[-30.67,10.525],"w":0.563,"h":1.052,"a":0,"s":1}],"chairs":[{"p":[-36.585,10.228],"w":0.533,"h":0.533,"a":1.571},{"p":[-36.585,11.561],"w":0.533,"h":0.533,"a":1.571},{"p":[-36.585,10.894],"w":0.533,"h":0.533,"a":1.571},{"p":[-36.585,9.561],"w":0.533,"h":0.533,"a":1.571},{"p":[-34.785,10.894],"w":0.533,"h":0.533,"a":-1.571},{"p":[-34.785,9.561],"w":0.533,"h":0.533,"a":-1.571},{"p":[-34.785,10.227],"w":0.533,"h":0.533,"a":-1.571},{"p":[-34.785,11.561],"w":0.533,"h":0.533,"a":-1.571},{"p":[-35.652,8.961],"w":0.533,"h":0.533,"a":0},{"p":[-35.585,12.161],"w":0.533,"h":0.533,"a":3.142}],"stools":[{"p":[-33.274,9.716],"w":0.356,"h":0.356,"a":0},{"p":[-32.63,9.472],"w":0.356,"h":0.356,"a":0},{"p":[-31.874,9.672],"w":0.356,"h":0.356,"a":0},{"p":[-33.43,10.494],"w":0.356,"h":0.356,"a":0},{"p":[-33.13,11.116],"w":0.356,"h":0.356,"a":0},{"p":[-32.352,11.216],"w":0.356,"h":0.356,"a":0},{"p":[-31.73,10.872],"w":0.356,"h":0.356,"a":0},{"p":[-31.674,10.272],"w":0.356,"h":0.356,"a":0},{"p":[-30.492,9.673],"w":0.356,"h":0.356,"a":0},{"p":[-29.848,9.429],"w":0.356,"h":0.356,"a":0},{"p":[-29.092,9.629],"w":0.356,"h":0.356,"a":0},{"p":[-30.648,10.451],"w":0.356,"h":0.356,"a":0},{"p":[-30.348,11.073],"w":0.356,"h":0.356,"a":0},{"p":[-29.57,11.173],"w":0.356,"h":0.356,"a":0},{"p":[-28.948,10.829],"w":0.356,"h":0.356,"a":0},{"p":[-28.892,10.229],"w":0.356,"h":0.356,"a":0}],"tables":[{"p":[-35.652,10.521],"w":2.454,"h":0.94,"a":1.571}],"ctables":[{"p":[-32.571,10.375],"w":1.162,"h":1.162,"a":0},{"p":[-29.789,10.332],"w":1.162,"h":1.162,"a":0}],"vending":[{"p":[-33.494,12.294],"w":0.884,"h":0.57,"a":3.142},{"p":[-32.41,12.294],"w":0.884,"h":0.57,"a":3.142},{"p":[-31.36,12.294],"w":0.884,"h":0.57,"a":3.142}],"books":[{"p":[-28.265,12.391],"w":0.406,"h":0.991,"a":-1.571},{"p":[-29.274,12.391],"w":0.406,"h":0.991,"a":-1.571},{"p":[-30.274,12.391],"w":0.406,"h":0.991,"a":-1.571}],"plants":[{"p":[-36.629,8.794],"w":0.446,"h":0.443,"a":0},{"p":[-38.452,12.394],"w":0.463,"h":0.461,"a":0},{"p":[-38.432,7.908],"w":0.439,"h":0.427,"a":0},{"p":[-36.782,7.994],"w":0.439,"h":0.427,"a":0},{"p":[-35.858,7.901],"w":0.787,"h":0.787,"a":0},{"p":[-31.452,9.094],"w":0.439,"h":0.427,"a":0},{"p":[-33.845,8.744],"w":0.787,"h":0.787,"a":0},{"p":[39.955,-13.899],"w":0.787,"h":0.787,"a":3.142},{"p":[-28.67,9.051],"w":0.439,"h":0.427,"a":0}],"trees":[{"p":[38.148,-13.906],"w":1.8,"h":1.702,"a":0},{"p":[21.648,-14.055],"w":1.8,"h":1.702,"a":0}],"arrows":[{"p":[52.798,-0.406],"w":2.5,"h":1.0,"a":3.142},{"p":[-36.92,-15.906],"w":2.938,"h":1.0,"a":3.142},{"p":[47.719,-0.306],"w":2.458,"h":1.0,"a":3.142},{"p":[-54.247,-1.906],"w":3.591,"h":1.0,"a":3.142},{"p":[-11.92,-0.406],"w":2.938,"h":1.0,"a":3.142},{"p":[9.08,0.094],"w":2.938,"h":1.0,"a":3.142},{"p":[39.08,-7.906],"w":2.938,"h":1.0,"a":3.142},{"p":[-26.42,-8.906],"w":2.938,"h":1.0,"a":3.142}],"labels":[{"p":[-14.211,-7.572],"t":"ASSEMBLY STATION","a":0,"w":2.06},{"p":[-7.932,-7.563],"t":"UNWRAPPING STATION","a":0,"w":2.93},{"p":[-35.908,-6.299],"t":"Quality Audits","a":0,"w":4.886},{"p":[17.178,-9.639],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[-25.78,-12.306],"t":"WALK PATHWAY","a":0,"w":2.543},{"p":[1.406,-10.414],"t":"SPRAY BEDLINER BOOTH","a":0,"w":3.911},{"p":[-36.169,-1.458],"t":"Quality Audits","a":0,"w":4.886},{"p":[15.469,-8.51],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[21.885,-8.37],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[28.15,-8.562],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[34.862,-8.46],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[9.078,6.094],"t":"GENERAL ACCESSORIES BAY","a":0,"w":2.06},{"p":[38.505,9.894],"t":"Small Warehouse","a":0,"w":4.886},{"p":[32.617,-12.406],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-36.338,2.742],"t":"Quality Audits","a":0,"w":4.886},{"p":[34.417,5.094],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[49.456,2.963],"t":"WALK PATHWAY","a":-1.571,"w":4.263},{"p":[46.417,-15.299],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-44.82,-8.013],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-44.252,7.987],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-49.359,5.425],"t":"WALK PATHWAY","a":1.571,"w":4.263},{"p":[23.048,-12.406],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[22.368,5.994],"t":"CLEAN ROOM / GRAPHICS/ PPF","a":0,"w":3.56},{"p":[45.61,-7.838],"t":"INCOMING INSPECTION","a":-0.524,"w":4.263},{"p":[-56.083,8.094],"t":"HOLDING BAYS","a":0,"w":4.263},{"p":[50.798,-5.406],"t":"QUALITY HOLD","a":1.571,"w":4.886},{"p":[17.093,-5.845],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[15.385,-4.716],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[21.8,-4.576],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[28.065,-4.768],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[33.02,-4.666],"t":"WRAPPING STATION","a":0,"w":2.06},{"p":[12.917,-12.513],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-43.957,-10.906],"t":"Mechanical Room","a":0,"w":3.5},{"p":[-45.652,-4.181],"t":"PDI Audits","a":0,"w":2.64},{"p":[-36.419,6.819],"t":"Quality Audits","a":0,"w":4.886},{"p":[-20.901,-7.537],"t":"ASSEMBLY STATION","a":0,"w":2.06},{"p":[-56.083,4.201],"t":"HOLDING BAYS","a":0,"w":4.263},{"p":[-56.083,-8.906],"t":"HOLDING BAYS","a":0,"w":4.263},{"p":[-56.083,-12.799],"t":"HOLDING BAYS","a":0,"w":4.263},{"p":[41.917,0.594],"t":"INCOMING INSPECTION","a":0,"w":4.263},{"p":[0.016,6.094],"t":"GENERAL ACCESSORIES BAY","a":0.012,"w":2.06},{"p":[-26.422,6.424],"t":"GENERAL ACCESSORIES BAY","a":0,"w":2.06},{"p":[-17.484,6.411],"t":"GENERAL ACCESSORIES BAY","a":0.012,"w":2.06},{"p":[-7.484,6.094],"t":"GENERAL ACCESSORIES BAY","a":0.012,"w":2.06},{"p":[-7.452,-12.513],"t":"WALK PATHWAY","a":0,"w":2.543},{"p":[-13.583,5.094],"t":"WALK PATHWAY","a":0,"w":4.263},{"p":[-50.064,-2.198],"t":"AUTOMATIC DOOR","a":1.575,"w":3.985},{"p":[50.049,-0.406],"t":"AUTOMATIC DOOR","a":-1.568,"w":4.0}],"pjacks":[{"p":[45.676,10.325],"w":0.72,"h":1.745,"a":-1.571},{"p":[37.388,9.094],"w":0.72,"h":1.745,"a":0}],"fixtures":[{"p":[-47.952,4.694],"w":1.2,"h":1.2,"a":0,"k":"Immigration"},{"p":[57.948,10.294],"w":15.2,"h":2.6,"a":3.142,"k":"Small semitrailer"},{"p":[49.929,9.608],"w":5.182,"h":1.372,"a":1.309,"k":"Loading dock"},{"p":[-71.497,-14.481],"w":9.029,"h":3.5,"a":0,"k":"Room"},{"p":[-74.547,-15.469],"w":1.524,"h":3.059,"a":-1.571,"k":"Multi stall"},{"p":[-72.427,-16.036],"w":0.61,"h":1.231,"a":-1.571,"k":"Multi urinal"},{"p":[-68.524,-13.031],"w":0.6,"h":3.0,"a":-1.571,"k":"Multi sink"},{"p":[-74.498,-13.031],"w":0.6,"h":3.0,"a":-1.571,"k":"Multi sink"},{"p":[-69.325,-15.469],"w":1.524,"h":4.614,"a":-1.571,"k":"Multi stall"},{"p":[-71.5,-14.48],"w":9.03,"h":3.5,"a":0,"k":"RestroomRoof"}],"booth":[{"p":[1.47,-12.105],"w":9.17,"h":0.15,"a":0},{"p":[1.47,-6.055],"w":9.17,"h":0.15,"a":0},{"p":[-3.115,-9.08],"w":6.05,"h":0.15,"a":1.571},{"p":[6.055,-9.08],"w":6.05,"h":0.15,"a":1.571}],"dims":[{"a":[-50.01,-17.91],"b":[50.05,-17.91],"t":"100.06 m"},{"a":[-53.45,12.59],"b":[-53.45,-12.46],"t":"25.05 m"}]};
+{
+const T=THREE, P=PLAN;
+const canvas=document.getElementById('c');
+const R=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const S=new T.Scene();S.background=new T.Color('#cfd8e0');S.fog=new T.Fog('#cfd8e0',180,420);
+const cam=new T.PerspectiveCamera(40,1,0.1,1000);
+const ctl=new T.OrbitControls(cam,canvas);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI/2-0.02;ctl.minDistance=2;ctl.maxDistance=320;
+S.add(new T.HemisphereLight('#ffffff','#8a8f96',0.75));
+const sun=new T.DirectionalLight('#fff6e8',1.0);sun.position.set(-40,80,55);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-95,right:95,top:45,bottom:-45,near:10,far:250});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
+S.add(sun);S.add(sun.target);
+
+// ---------- helpers ----------
+const MC={};const mat=(c,o={})=>{const k=c+JSON.stringify(o);return MC[k]||(MC[k]=new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o)))};
+const BG=new T.BoxGeometry(1,1,1);
+function box(par,w,h,d,c,x,y,z,o){const m=new T.Mesh(BG,typeof c==='string'?mat(c,o):c);m.scale.set(w,h,d);m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;par.add(m);return m}
+function cyl(par,r,h,c,x,y,z,seg=16){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,seg),mat(c));m.position.set(x,y+h/2,z);m.castShadow=true;par.add(m);return m}
+function grp(it,info,y=0){const g=new T.Group();g.position.set(it.p[0],y,it.p[1]);g.rotation.y=it.a||0;if(info)g.userData.info=info;S.add(g);return g}
+const L=(lx,ly)=>[lx,-ly]; // plan-local -> three local (x,z)
+const f2=v=>v.toFixed(2);
+const layers={labels:[],dims:[],people:[]};
+
+// ---------- floors & zones (z-order of the plan) ----------
+const zoneName={'51570':'Patio de maniobras (asfalto)','43167':'Piso de la nave','51577':'Oficinas','61604':'Small Warehouse','38978':'Mechanical Room','37457':'Clean Room / Graphics / PPF','40902':'Sanitarios exteriores','48181':'Spray Bedliner Booth','48189':'Área de preparación del booth','37043':'Clean Room (piso)'};
+const zcol={'#7f7f7f':'#6d7074','#eaeff5':'#e4e8ec','#bfbfbf':'#c9c9c6','#8db1e2':'#7fa6dc','#ffff00':'#f6dc1f','#ebf1df':'#e6ecd9','#eeeaf2':'#e9e6ee'};
+P.zones.forEach((z,i)=>{const m=new T.Mesh(new T.PlaneGeometry(z.w,z.h),mat(zcol[z.c]||z.c||'#ddd',{roughness:z.c==='#7f7f7f'?.95:.55}));
+  m.rotation.x=-Math.PI/2;m.rotation.z=z.a;m.position.set(z.p[0],0.002+i*0.003,z.p[1]);m.receiveShadow=true;
+  m.userData.info=[zoneName[z.id]||'Zona',f2(z.w)+' × '+f2(z.h)+' m'];S.add(m)});
+P.slabs.forEach(s=>{const m=new T.Mesh(new T.PlaneGeometry(s.w,s.h),mat('#f4d000',{roughness:.5}));m.rotation.x=-Math.PI/2;m.rotation.z=s.a;m.position.set(s.p[0],0.04,s.p[1]);m.receiveShadow=true;m.userData.info=['Pasillo peatonal (walk pathway)',f2(s.w)+' × '+f2(s.h)+' m'];S.add(m)});
+P.stalls.forEach(s=>{const g=grp(s,['Cajón / bahía',f2(s.w)+' × '+f2(s.h)+' m'],0.045);const t=0.1,c='#f2c200';
+  [[0,s.h/2-t/2,s.w,t],[0,-s.h/2+t/2,s.w,t],[s.w/2-t/2,0,t,s.h]].forEach(([x,y,w,h])=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),mat(c));m.rotation.x=-Math.PI/2;const q=L(x,y);m.position.set(q[0],0,q[1]);g.add(m)})});
+// floor arrows (point toward the 1-D shape's end)
+const ash=new T.Shape();ash.moveTo(-1,-.16);ash.lineTo(.35,-.16);ash.lineTo(.35,-.42);ash.lineTo(1,0);ash.lineTo(.35,.42);ash.lineTo(.35,.16);ash.lineTo(-1,.16);ash.closePath();
+P.arrows.forEach(a=>{const m=new T.Mesh(new T.ShapeGeometry(ash),mat('#ffffff',{roughness:.4}));m.scale.set(a.w/2,a.h,1);m.rotation.x=-Math.PI/2;m.rotation.z=a.a;m.position.set(a.p[0],0.05,a.p[1]);m.userData.info=['Flecha de flujo vehicular',f2(a.w)+' m'];S.add(m)});
+
+// ---------- walls with openings ----------
+const OPH={Door:2.1,Opening:3.5,Overhead:4.5,Double:3.2};
+let wallGroup=new T.Group();S.add(wallGroup);
+function wallRun(list,t,H,band,col,par){
+  list.forEach(w=>{const ca=Math.cos(w.a),sa=Math.sin(w.a);const holes=[];
+    P.openings.forEach(o=>{const vx=o.p[0]-w.p[0],vy=-(o.p[1]-w.p[1]);const al=vx*ca+vy*sa,pp=-vx*sa+vy*ca;
+      if(Math.abs(pp)<0.45&&Math.abs(al)<w.w/2){const ow=o.k==='Door'?Math.max(o.w,0.9):o.w;holes.push([al-ow/2,al+ow/2,Math.min(OPH[o.k]||2.1,H),o.k])}});
+    holes.sort((a,b)=>a[0]-b[0]);
+    const g=new T.Group();g.position.set(w.p[0],0,w.p[1]);g.rotation.y=w.a;par.add(g);
+    const seg=(s0,s1,y0,y1)=>{if(s1-s0<0.01||y1-y0<0.01)return;const cx=(s0+s1)/2,len=s1-s0;
+      if(band&&y0<1.2){const top=Math.min(1.2,y1);box(g,len,top-y0,t+.01,band,cx,y0,0);if(y1>1.2)box(g,len,y1-1.2,t,col,cx,1.2,0)}else box(g,len,y1-y0,t,col,cx,y0,0)};
+    let s=-w.w/2-t/2;holes.forEach(h=>{seg(s,h[0],0,H);seg(h[0],h[1],h[2],H);
+      if(h[3]==='Overhead'||h[3]==='Opening'){const r=cyl(g,.25,h[1]-h[0],'#9aa0a6',(h[0]+h[1])/2,h[2]-.25,0);r.rotation.z=Math.PI/2;r.position.y=h[2]+.0;
+        [h[0]-.3,h[1]+.3].forEach(bx=>{[-.6,.6].forEach(bz=>cyl(g,.1,1.1,'#f2c200',bx,0,bz,10))})}
+      if(h[3]==='Door'){const d=box(g,.9,2.05,.04,'#7b8794',0,0,0);d.position.set(h[0]+.45*Math.cos(1.1),1.03,.45*Math.sin(1.1)+t/2);d.rotation.y=-1.1}
+      s=h[1]});seg(s,w.w/2+t/2,0,H);
+    g.userData.info=w.info;});
+}
+function buildWalls(H){S.remove(wallGroup);wallGroup=new T.Group();S.add(wallGroup);
+  P.extwalls.forEach(w=>w.info=['Muro perimetral',f2(w.w)+' m de largo · '+f2(H)+' m alto']);
+  P.intwalls.forEach(w=>w.info=['Muro interior',f2(w.w)+' m de largo']);
+  P.booth.forEach(w=>w.info=['Spray Bedliner Booth (cabina)','9.17 × 6.05 m']);
+  wallRun(P.extwalls,.25,H,'#2f2c4a','#f4f4f1',wallGroup);
+  wallRun(P.intwalls,.12,Math.min(H,3.2),null,'#ecebe6',wallGroup);
+  wallRun(P.booth,.15,Math.min(H,4.5),null,'#fbf3c4',wallGroup);
+  if(H>=4.6)P.booth.forEach(w=>{const g=new T.Group();g.position.set(w.p[0],0,w.p[1]);g.rotation.y=w.a;box(g,w.w+.15,.25,.2,'#f2c200',0,4.5,0);wallGroup.add(g)});
+  document.getElementById('hv').textContent=H.toFixed(1)+' m'+(H<6?' (corte para ver el interior)':'')}
+
+// ---------- vehicles ----------
+const BODY=['#f2f2f0','#b9bdc2','#55595f','#2c3036','#c9b48e','#7d8fa6','#8c1d1d','#e9e9e6','#9aa3ab','#3b4c63'];
+const onLift=p=>P.lifts.some(l=>Math.hypot(l.p[0]-p[0],l.p[1]-p[1])<1.2);
+P.pickups.forEach((v,i)=>{const lifted=onLift(v.p);const g=grp(v,['Camioneta pickup',f2(v.w)+' × '+f2(v.h)+' m'],lifted?.2:0);const c=BODY[(i*7+3)%BODY.length],W=v.h;
+  box(g,5,.42,W-.06,c,0,.42,0,{roughness:.35,metalness:.3});          // lower body
+  box(g,2.85,.32,W-.06,c,1.07,.84,0,{roughness:.35,metalness:.3});      // hood + cab base
+  box(g,1.75,.68,W-.16,c,.55,1.16,0,{roughness:.35,metalness:.3});      // cab
+  box(g,1.55,.42,W-.12,'#1d232b',.6,1.26,0,{roughness:.1,metalness:.5});// glass band
+  box(g,2.1,.04,W-.2,'#111',-1.35,.84,0,{roughness:.9});                 // bed liner floor
+  [[-1.35,W/2-.07,2.1,.08],[-1.35,-W/2+.07,2.1,.08],[-2.44,0,.08,W-.06]].forEach(([x,z,w,d])=>box(g,w,.5,d,c,x,.84,z,{roughness:.35,metalness:.3}));
+  [[1.6,1],[1.6,-1],[-1.6,1],[-1.6,-1]].forEach(([x,s])=>{const t=cyl(g,.38,.28,'#1a1a1a',x,.38-.14,s*(W/2-.14),18);t.rotation.x=Math.PI/2;t.position.y=.38});
+  box(g,.04,.12,.3,'#fff6c0',2.5,.86,W/2-.3,{emissive:'#fff2a0',emissiveIntensity:.4});box(g,.04,.12,.3,'#fff6c0',2.5,.86,-W/2+.3,{emissive:'#fff2a0',emissiveIntensity:.4})});
+P.lifts.forEach(l=>{const g=grp(l,['Elevador de 4 postes (drive-on)',f2(l.w)+' × '+f2(l.h)+' m']);
+  [[-1.49,1.52],[1.99,-1.47],[-1.45,-1.52],[2.04,1.48]].forEach(([x,y])=>{const q=L(x,y);box(g,.26,2.4,.26,'#1f6fc2',q[0],0,q[1],{roughness:.4})});
+  [[.43,.67],[.43,-.7]].forEach(([x,y])=>{const q=L(x,y);box(g,5.45,.16,.34,'#1f8fd6',q[0],.04,q[1],{roughness:.4})});
+  [-1.47,2.02].forEach(x=>box(g,.3,.2,3.2,'#1a5fa8',x,.02,0));
+  [.67,-.7].forEach(y=>{const q=L(-2.63,y);const r=box(g,1.05,.05,.34,'#1f8fd6',q[0],.02,q[1]);r.rotation.z=-.15})});
+// semitrailer at the dock + dock leveler
+P.fixtures.filter(f=>f.k==='Small semitrailer').forEach(f=>{const g=grp(f,['Tractocamión en andén',f2(f.w)+' × '+f2(f.h)+' m']);const away=f.p[0]>0?1:-1;
+  const dir=Math.cos(f.a)*away>0?1:-1;const cab=3.2,tl=f.w-cab-.4;
+  box(g,tl,2.9,2.6,'#e6f1f5',-dir*(f.w/2-tl/2),1.15,0,{roughness:.6});box(g,tl,.08,2.62,'#5aa9c4',-dir*(f.w/2-tl/2),1.05,0);
+  box(g,cab,1.9,2.5,'#24324f',dir*(f.w/2-cab/2),1.0,0,{roughness:.35,metalness:.3});box(g,.05,.9,2.2,'#162029',dir*(f.w/2-.02),1.9,0,{roughness:.1});
+  [-1,1].forEach(s=>{[dir*(f.w/2-.8),dir*(f.w/2-2.6),-dir*(f.w/2-1.2),-dir*(f.w/2-2.6)].forEach(x=>{const t=cyl(g,.5,.3,'#151515',x,0,s*1.05,18);t.rotation.x=Math.PI/2;t.position.y=.5})})});
+P.fixtures.filter(f=>f.k==='Loading dock').forEach(f=>{const g=grp(f,['Andén de carga (nivelador)',f2(f.w)+' × '+f2(f.h)+' m'],0.01);box(g,f.w,.06,f.h,'#3a3d42',0,0,0)});
+
+// ---------- equipment & furniture ----------
+P.benches.forEach(b=>{const g=grp(b,['Gabinete / banco de herramienta',f2(b.w)+' × '+f2(b.h)+' m']);box(g,b.w,.95,b.h,'#9b1f12',0,0,0,{roughness:.45,metalness:.2});box(g,b.w+.04,.05,b.h+.04,'#4a4a4a',0,.95,0)});
+P.bins.forEach(b=>{const g=grp(b,['Contenedor de basura',f2(b.w)+' × '+f2(b.h)+' m']);box(g,b.w,1.2,b.h,'#5f7a33',0,0,0)});
+const BOX=['#c9a06a','#b8915c','#d4ae78'];
+P.pallets.forEach((p,i)=>{const g=grp(p,['Tarima con producto',f2(p.w)+' × '+f2(p.h)+' m']);box(g,p.w,.14,p.h,'#9c5a1c',0,0,0);
+  const lv=p.wh?3:2;for(let k=0;k<lv;k++)box(g,p.w-.06,.48,p.h-.06,BOX[(i+k)%3],0,.15+k*.5,0)});
+P.desks.forEach(d=>{const g=grp(d,['Estación de trabajo',f2(d.w)+' × '+f2(d.h)+' m']);const q=L(0,.5);box(g,d.w,.04,.75,'#d9d4c8',q[0],.72,q[1]);
+  [[-.65,.2],[.65,.2],[-.65,.8],[.65,.8]].forEach(([x,y])=>{const r=L(x,y);box(g,.04,.72,.04,'#555',r[0],0,r[1])});const mq=L(0,.75);box(g,.55,.35,.04,'#222',mq[0],.8,mq[1]);
+  const c=L(0,-.35);box(g,.5,.45,.5,'#2d2d2d',c[0],0,c[1])});
+P.lws.forEach(d=>{const g=grp(d,['Escritorio en L',f2(d.w)+' × '+f2(d.h)+' m']);box(g,2,.04,.7,'#d9d4c8',0,.72,-.65);box(g,.7,.04,1.3,'#d9d4c8',.65,.72,.35);box(g,.5,.45,.5,'#2d2d2d',-.3,0,.1)});
+P.compressors.forEach(c=>{const g=grp(c,['Compresor / equipo',f2(c.w)+' × '+f2(c.h)+' m']);box(g,c.w,1.4,c.h,'#7d8288',0,0,0,{metalness:.3,roughness:.5});box(g,c.w*.6,.3,c.h*.5,'#55595f',0,1.4,0)});
+P.chairs.forEach(c=>{const g=grp(c);box(g,.45,.45,.45,'#333',0,0,0);box(g,.45,.45,.06,'#333',0,.45,.2)});
+P.stools.forEach(c=>{const g=grp(c);cyl(g,.18,.65,'#444',0,0,0,12)});
+P.tables.forEach(t=>{const g=grp(t,['Mesa de juntas',f2(t.w)+' × '+f2(t.h)+' m']);box(g,t.w,.05,t.h,'#cfc6b4',0,.72,0);box(g,t.w*.8,.72,.1,'#555',0,0,0)});
+P.ctables.forEach(t=>{const g=grp(t,['Mesa redonda (comedor)','Ø '+f2(t.w)+' m']);cyl(g,t.w/2,.05,'#cfc6b4',0,.72,0,32);cyl(g,.06,.72,'#555',0,0,0)});
+P.vending.forEach(v=>{const g=grp(v,['Máquina expendedora',f2(v.w)+' × '+f2(v.h)+' m']);box(g,v.w,1.85,v.h,'#b3262a',0,0,0,{roughness:.4});box(g,v.w*.6,1.2,.02,'#1d2a33',-.1,.5,-v.h/2-.01,{roughness:.1})});
+P.books.forEach(b=>{const g=grp(b,['Librero',f2(b.w)+' × '+f2(b.h)+' m']);box(g,b.w,1.8,b.h,'#8a6a45',0,0,0)});
+P.plants.forEach(p=>{const g=grp(p);cyl(g,.18,.4,'#7a5a40',0,0,0,12);const s=new T.Mesh(new T.SphereGeometry(Math.max(p.w,.4)*.6,12,10),mat('#3f7a3a'));s.position.y=.9;s.castShadow=true;g.add(s)});
+P.trees.forEach(p=>{const g=grp(p,['Árbol / jardinera','']);cyl(g,.15,2.2,'#6b4c33',0,0,0,10);const s=new T.Mesh(new T.SphereGeometry(1.4,14,12),mat('#4c8a3f'));s.position.y=3;s.castShadow=true;g.add(s)});
+P.pjacks.forEach(p=>{const g=grp(p,['Patín eléctrico',f2(p.w)+' × '+f2(p.h)+' m']);box(g,p.w,.9,.5,'#f2b600',0,0,L(0,.6)[1]);box(g,.55,.08,1.2,'#333',0,0,L(0,-.25)[1])});
+P.fixtures.forEach(f=>{if(f.k==='Multi stall'){const g=grp(f,['Sanitarios (cubículos)',f2(f.w)+' × '+f2(f.h)+' m']);const n=Math.max(2,Math.round(f.h/1));for(let k=0;k<=n;k++)box(g,f.w,1.9,.04,'#b9c4cc',0,.15,-f.h/2+k*f.h/n)}
+  if(f.k==='Multi sink'){const g=grp(f,['Lavabos','']);box(g,f.w,.85,f.h,'#e8e8e8',0,0,0)}
+  if(f.k==='Multi urinal'){const g=grp(f,['Mingitorios','']);box(g,f.w*.6,1.1,f.h,'#e8e8e8',0,.3,0)}
+  if(f.k==='Immigration'){const g=grp(f,['Punto de revisión PDI','']);box(g,.6,1.1,.6,'#555',0,0,0)}});
+
+// ---------- people ----------
+P.people.forEach((p,i)=>{const g=grp(p,['Personal','']);const seat=p.s===1;const h=seat?.45:0;
+  cyl(g,.2,seat?.55:.85,'#2c4f8f',0,h,0,12);const v=cyl(g,.215,.45,'#ff8a1f',0,h+(seat?.2:.5),0,12);
+  const hd=new T.Mesh(new T.SphereGeometry(.13,12,10),mat('#c58c62'));hd.position.y=h+(seat?.95:1.6);hd.castShadow=true;g.add(hd);
+  const hat=new T.Mesh(new T.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI/2),mat(i%3?'#f2d500':'#ffffff'));hat.position.y=hd.position.y+.02;g.add(hat);layers.people.push(g)});
+
+// ---------- labels ----------
+function tex(t,fs,color,bg){const c=document.createElement('canvas'),x=c.getContext('2d');const f='700 '+fs+'px Hanken Grotesk, Arial, sans-serif';x.font=f;const w=Math.ceil(x.measureText(t).width)+fs*.8;c.width=w;c.height=fs*1.5;x.font=f;if(bg){x.fillStyle=bg;x.fillRect(0,0,c.width,c.height)}x.fillStyle=color;x.textBaseline='middle';x.fillText(t,fs*.4,c.height/2);const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;tx.anisotropy=8;return [tx,c.width/c.height]}
+P.labels.forEach(l=>{const small=/WALK PATHWAY|HOLDING|QUALITY HOLD/.test(l.t);const [tx,ar]=tex(l.t,64,small?'#5a4a00':'#22262b');const h=small?.32:.45;
+  const m=new T.Mesh(new T.PlaneGeometry(h*ar,h),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.rotation.z=l.a;m.position.set(l.p[0],0.07,l.p[1]);S.add(m)});
+const seen={};P.labels.filter(l=>!/WALK PATHWAY|AUTOMATIC DOOR|TRASH|^$/.test(l.t)).forEach(l=>{(seen[l.t]=seen[l.t]||[]).push(l.p)});
+seen['Oficinas']=[[34.7-76.96,-(5.5-16.07)]];seen['Comedor']=[[45.6-76.96,-(5.6-16.07)]];seen['Sanitarios']=[[5.46-76.96,-(30.55-16.07)]];seen['Andén de carga']=[[132-76.96,-(5.7-16.07)]];
+Object.entries(seen).forEach(([t,ps])=>{const x=ps.reduce((s,p)=>s+p[0],0)/ps.length,z=ps.reduce((s,p)=>s+p[1],0)/ps.length;const nm=t.charAt(0)+t.slice(1).toLowerCase().replace('ppf','PPF').replace('pdi','PDI').replace('bedliner','bedliner');
+  const [tx,ar]=tex(nm,56,'#111','rgba(255,255,255,.92)');const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true,sizeAttenuation:false}));const h=.024;sp.scale.set(h*ar,h,1);sp.position.set(x,4.2,z);sp.renderOrder=10;S.add(sp);layers.labels.push(sp)});
+
+// ---------- dimensions ----------
+P.dims.forEach(d=>{const g=new T.Group();const a=new T.Vector3(d.a[0],.1,d.a[1]),b=new T.Vector3(d.b[0],.1,d.b[1]);const len=a.distanceTo(b),mid=a.clone().add(b).multiplyScalar(.5);
+  const m=box(g,len,.06,.12,'#111',0,0,0);m.position.copy(mid);m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);
+  [a,b].forEach(p=>{const t=box(g,.12,.06,1.6,'#111',0,0,0);t.position.copy(p);t.rotation.y=m.rotation.y});
+  const [tx,ar]=tex(d.t,64,'#111','#ffe600');const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(2*ar,2,1);sp.position.copy(mid).setY(1.8);sp.renderOrder=11;g.add(sp);g.visible=false;S.add(g);layers.dims.push(g)});
+
+buildWalls(3.5);
+
+// ---------- views ----------
+const V={iso:[[-8,62,72],[0,0,2]],top:[[0,125,.1],[0,0,0]],south:[[16,17,-12],[16,0,8]],floor:[[-46,1.7,-1],[10,1.4,-2]],dock:[[78,14,26],[52,0,4]]};
+let anim=null;function go(k){const [p,t]=V[k];anim={p0:cam.position.clone(),t0:ctl.target.clone(),p1:new T.Vector3(...p),t1:new T.Vector3(...t),s:performance.now()};
+  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k))}
+cam.position.set(...V.iso[0]);ctl.target.set(...V.iso[1]);
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+const tog=(id,fn)=>{const b=document.getElementById(id);b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)})};
+tog('tLab',on=>layers.labels.forEach(s=>s.visible=on));tog('tDim',on=>layers.dims.forEach(s=>s.visible=on));tog('tPpl',on=>layers.people.forEach(s=>s.visible=on));
+let measuring=false,mPts=[],mObj=[];tog('tMeas',on=>{measuring=on;clearM();showInfo(on?['Medir','Toca dos puntos del piso']:null)});
+function clearM(){mObj.forEach(o=>S.remove(o));mObj=[];mPts=[]}
+const whI=document.getElementById('wh');whI.addEventListener('input',()=>buildWalls(+whI.value));
+
+// ---------- picking ----------
+const ray=new T.Raycaster(),ptr=new T.Vector2(),ground=new T.Plane(new T.Vector3(0,1,0),0);let down=null;
+const itEl=document.getElementById('it'),idEl=document.getElementById('id'),infoEl=document.getElementById('info');
+function showInfo(i){if(!i){infoEl.style.display='none';return}itEl.textContent=i[0];idEl.textContent=i[1]||'';infoEl.style.display='block'}
+canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=canvas.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
+  if(measuring){const p=new T.Vector3();if(!ray.ray.intersectPlane(ground,p))return;if(mPts.length===2)clearM();mPts.push(p);
+    const dot=new T.Mesh(new T.SphereGeometry(.18,12,8),mat('#ff2e2e'));dot.position.copy(p);S.add(dot);mObj.push(dot);
+    if(mPts.length===2){const [a,b]=mPts;const g=new T.BufferGeometry().setFromPoints([a.clone().setY(.15),b.clone().setY(.15)]);const l=new T.Line(g,new T.LineBasicMaterial({color:'#ff2e2e'}));S.add(l);mObj.push(l);
+      showInfo(['Distancia: '+a.distanceTo(b).toFixed(2)+' m','ΔX '+Math.abs(a.x-b.x).toFixed(2)+' m · ΔY '+Math.abs(a.z-b.z).toFixed(2)+' m'])}else showInfo(['Medir','Toca el segundo punto'])
+    return}
+  const hits=ray.intersectObjects(S.children,true);for(const h of hits){let o=h.object;while(o&&!o.userData.info)o=o.parent;if(o&&o.userData.info){showInfo(o.userData.info);return}}showInfo(null)});
+
+// ---------- screenshot ----------
+document.getElementById('shotBtn').addEventListener('click',()=>{R.render(S,cam);const u=canvas.toDataURL('image/png');document.getElementById('shotImg').src=u;document.getElementById('shot').style.display='grid'});
+let DL=null;window.claude&&claude.use&&claude.use('downloads').then(d=>{DL=d;if(d)document.getElementById('shotDl').hidden=false}).catch(()=>{});
+document.getElementById('shotDl').addEventListener('click',()=>{if(!DL)return;canvas.toBlob(async b=>{try{await DL.save({filename:'upfitt-center-3d.png',data:b})}catch(e){}},'image/png')});
+document.getElementById('shotX').addEventListener('click',()=>document.getElementById('shot').style.display='none');
+
+// ---------- loop ----------
+const ro=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});ro.observe(canvas);
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+R.setAnimationLoop(t=>{if(anim){let k=red?1:Math.min(1,(t-anim.s)/900);k=k<.5?2*k*k:1-(-2*k+2)**2/2;cam.position.lerpVectors(anim.p0,anim.p1,k);ctl.target.lerpVectors(anim.t0,anim.t1,k);if(k>=1)anim=null}
+  ctl.update();R.render(S,cam)});
+document.getElementById('load').remove();
+}
+</script>
+</body>
+</html>
