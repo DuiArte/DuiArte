@@ -37,10 +37,10 @@ the prettiest in-sample curve.
 ## Recent activity
 
 <!-- ACTIVITY:START -->
-- **market intel: fed path odds + event outlook 2026-12-14 (task market-intel-daily)** &mdash; 4 hours ago
-- **chore: daily website refresh 2026-12-14 (Windows-native Task Scheduler)** &mdash; 4 hours ago
-- **chore(model): weekly LTCMA rebuild 2026-12-13 (01-04 + risk/MC)** &mdash; 23 hours ago
-- **refresh: retire step 26 (private real-numbers copy)** &mdash; 6 days ago
+- **market intel: fed path odds + event outlook 2026-12-14 (task market-intel-daily)** &mdash; 1 day ago
+- **chore: daily website refresh 2026-12-14 (Windows-native Task Scheduler)** &mdash; 1 day ago
+- **chore(model): weekly LTCMA rebuild 2026-12-13 (01-04 + risk/MC)** &mdash; 1 day ago
+- **refresh: retire step 26 (private real-numbers copy)** &mdash; 1 week ago
 - **portfolio: Holdings in dollars use each fill's own rate, not today's** &mdash; 1 week ago
 - **scripts: no real trade figures in 18's comments** &mdash; 1 week ago
 
