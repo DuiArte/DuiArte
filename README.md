@@ -37,12 +37,12 @@ the prettiest in-sample curve.
 ## Recent activity
 
 <!-- ACTIVITY:START -->
-- **market intel: congressional activity 2026-12-16 (task market-intel-weekly)** &mdash; 7 minutes ago
-- **chore: daily website refresh 2026-12-14 (Windows-native Task Scheduler)** &mdash; 1 day ago
-- **chore(model): weekly LTCMA rebuild 2026-12-13 (01-04 + risk/MC)** &mdash; 2 days ago
+- **market intel: congressional activity 2026-12-17 (task market-intel-weekly)** &mdash; 17 minutes ago
+- **chore: daily website refresh 2026-12-16 (Windows-native Task Scheduler)** &mdash; 15 hours ago
+- **portfolio: the intro says which figures carry each trade's own rate** &mdash; 19 hours ago
+- **chore(model): weekly LTCMA rebuild 2026-12-13 (01-04 + risk/MC)** &mdash; 3 days ago
 - **refresh: retire step 26 (private real-numbers copy)** &mdash; 1 week ago
-- **portfolio: Holdings in dollars use each fill's own rate, not today's** &mdash; 1 week ago
-- **scripts: no real trade figures in 18's comments** &mdash; 1 week ago
+- **scripts: no real trade figures in 18's comments** &mdash; 2 weeks ago
 
 _Auto-updated daily from [DuiArte/ltcma](https://github.com/DuiArte/ltcma)._
 <!-- ACTIVITY:END -->
